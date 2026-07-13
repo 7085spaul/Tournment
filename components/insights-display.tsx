@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Lightbulb, Loader2, AlertCircle } from 'lucide-react'
+import { Lightbulb, Loader as Loader2, CircleAlert as AlertCircle } from 'lucide-react'
 
 interface Insight {
   insights: string
   zones: Array<{
-    id: number
+    id: string
     name: string
     capacity: number
     currentData: any
@@ -15,8 +15,8 @@ interface Insight {
 }
 
 interface InsightsDisplayProps {
-  eventId: number
-  stadiumId: number
+  eventId: string
+  stadiumId: string
 }
 
 export function InsightsDisplay({ eventId, stadiumId }: InsightsDisplayProps) {

@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader as Loader2 } from 'lucide-react'
 
 interface Stadium {
-  id: number
+  id: string
   name: string
   city: string
   country: string
@@ -13,7 +13,7 @@ interface Stadium {
 
 interface StadiumSelectorProps {
   onSelect: (stadium: Stadium | null) => void
-  selectedId?: number
+  selectedId?: string
 }
 
 export function StadiumSelector({ onSelect, selectedId }: StadiumSelectorProps) {
@@ -27,20 +27,16 @@ export function StadiumSelector({ onSelect, selectedId }: StadiumSelectorProps) 
       try {
         setLoading(true)
         setError(null)
-
         const response = await fetch('/api/data/stadiums')
         if (!response.ok) throw new Error('Failed to fetch stadiums')
-
         const data = await response.json()
         setStadiums(Array.isArray(data) ? data : data.stadiums || [])
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load stadiums')
-        console.error('Error fetching stadiums:', err)
       } finally {
         setLoading(false)
       }
     }
-
     fetchStadiums()
   }, [])
 
@@ -56,25 +52,23 @@ export function StadiumSelector({ onSelect, selectedId }: StadiumSelectorProps) 
   }
 
   if (error) {
-    return (
-      <div className="text-xs text-destructive">Error: {error}</div>
-    )
+    return <div className="text-xs text-destructive">Error: {error}</div>
   }
 
   return (
     <div className="relative w-full">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground hover:bg-background-secondary"
+        className="w-full flex items-center justify-between rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
       >
-        <span>{selected ? `${selected.name} - ${selected.city}` : 'Select a stadium...'}</span>
+        <span>{selected ? `${selected.name} — ${selected.city}` : 'Select a stadium...'}</span>
         <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-2 rounded-lg border border-border bg-background shadow-lg">
+        <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg border border-border bg-card shadow-xl">
           {stadiums.length === 0 ? (
-            <div className="px-4 py-2 text-sm text-muted-foreground">No stadiums available</div>
+            <div className="px-4 py-3 text-sm text-muted-foreground">No stadiums available</div>
           ) : (
             <div className="max-h-64 overflow-y-auto">
               {stadiums.map((stadium) => (
@@ -84,13 +78,13 @@ export function StadiumSelector({ onSelect, selectedId }: StadiumSelectorProps) 
                     onSelect(stadium)
                     setIsOpen(false)
                   }}
-                  className={`w-full px-4 py-2 text-left text-sm hover:bg-background-secondary ${
+                  className={`w-full px-4 py-3 text-left text-sm hover:bg-muted transition-colors ${
                     selectedId === stadium.id ? 'bg-primary/10 text-primary font-medium' : 'text-foreground'
                   }`}
                 >
                   <p className="font-medium">{stadium.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {stadium.city}, {stadium.country} • Capacity: {stadium.capacity.toLocaleString()}
+                    {stadium.city}, {stadium.country} &bull; Capacity: {stadium.capacity.toLocaleString()}
                   </p>
                 </button>
               ))}

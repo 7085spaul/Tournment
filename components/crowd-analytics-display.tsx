@@ -1,12 +1,12 @@
 'use client'
 
 import { useCrowdAnalytics } from '@/hooks/use-crowd-analytics'
-import { AlertCircle, TrendingDown, TrendingUp, Users } from 'lucide-react'
+import { CircleAlert as AlertCircle, TrendingDown, TrendingUp, Users } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 
 interface CrowdAnalyticsDisplayProps {
-  eventId: number
-  stadiumId: number
+  eventId: string
+  stadiumId: string
 }
 
 export function CrowdAnalyticsDisplay({ eventId, stadiumId }: CrowdAnalyticsDisplayProps) {

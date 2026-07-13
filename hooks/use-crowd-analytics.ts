@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 
 interface CrowdData {
-  zone_id: number
+  zone_id: string
   zone_name: string
   current_occupancy: number
   occupancy_percentage: number
@@ -9,12 +9,12 @@ interface CrowdData {
   congestion_level: string
   estimated_wait_time: number
   flow_rate: number
-  timestamp?: Date
+  timestamp?: string
 }
 
 interface UseCrowdAnalyticsOptions {
-  eventId: number | null
-  stadiumId: number | null
+  eventId: string | null
+  stadiumId: string | null
   enabled?: boolean
 }
 
@@ -44,7 +44,6 @@ export function useCrowdAnalytics({
       eventSource.addEventListener('message', (event) => {
         try {
           const message = JSON.parse(event.data)
-
           if (message.type === 'init') {
             setData(message.data)
             setIsConnected(true)
@@ -57,8 +56,7 @@ export function useCrowdAnalytics({
         }
       })
 
-      eventSource.addEventListener('error', (event) => {
-        console.error('EventSource error:', event)
+      eventSource.addEventListener('error', () => {
         setIsConnected(false)
         setError('Connection lost. Attempting to reconnect...')
         eventSource.close()
@@ -69,8 +67,7 @@ export function useCrowdAnalytics({
         setIsConnected(false)
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to connect to crowd analytics'
-      setError(errorMessage)
+      setError(err instanceof Error ? err.message : 'Failed to connect to crowd analytics')
       setLoading(false)
     }
   }, [eventId, stadiumId, enabled])

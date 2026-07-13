@@ -2,11 +2,11 @@
 
 import { useEffect } from 'react'
 import { useStadiumChat } from '@/hooks/use-stadium-chat'
-import { Send, Loader2 } from 'lucide-react'
+import { Send, Loader as Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface StadiumChatbotProps {
-  stadiumId?: number
+  stadiumId?: string
 }
 
 export function StadiumChatbot({ stadiumId }: StadiumChatbotProps) {

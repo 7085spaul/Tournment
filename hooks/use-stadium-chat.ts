@@ -6,7 +6,7 @@ interface Message {
 }
 
 interface UseStadiumChatOptions {
-  stadiumId?: number
+  stadiumId?: string
 }
 
 export function useStadiumChat({ stadiumId }: UseStadiumChatOptions = {}) {
@@ -30,11 +30,9 @@ export function useStadiumChat({ stadiumId }: UseStadiumChatOptions = {}) {
         setError(null)
         setInput('')
 
-        // Add user message to chat
         const newUserMessage: Message = { role: 'user', content: userMessage }
         setMessages((prev) => [...prev, newUserMessage])
 
-        // Send to API
         setIsLoading(true)
         const response = await fetch('/api/chat', {
           method: 'POST',
@@ -46,22 +44,19 @@ export function useStadiumChat({ stadiumId }: UseStadiumChatOptions = {}) {
           }),
         })
 
-        if (!response.ok) {
-          throw new Error('Failed to get response from chatbot')
-        }
+        if (!response.ok) throw new Error('Failed to get response from chatbot')
 
         const data = await response.json()
 
-        // Add assistant response
-        const assistantMessage: Message = {
-          role: 'assistant',
-          content: data.message || 'Sorry, I could not generate a response.',
-        }
-        setMessages((prev) => [...prev, assistantMessage])
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: data.message || 'Sorry, I could not generate a response.',
+          },
+        ])
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'An error occurred'
-        setError(errorMessage)
-        console.error('Chat error:', err)
+        setError(err instanceof Error ? err.message : 'An error occurred')
       } finally {
         setIsLoading(false)
       }
