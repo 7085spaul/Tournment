@@ -1,16 +1,17 @@
-import { db } from '@/lib/db'
-import { stadiums } from '@/lib/db/schema'
-
-export const revalidate = 3600 // Cache for 1 hour
+import { createServerSupabase } from '@/lib/supabase-server'
 
 export async function GET() {
   try {
-    const allStadiums = await db.select().from(stadiums)
+    const supabase = createServerSupabase()
+    const { data, error } = await supabase
+      .from('stadiums')
+      .select('*')
+      .order('name')
 
-    return Response.json(allStadiums, {
-      headers: {
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
-      },
+    if (error) throw error
+
+    return Response.json(data ?? [], {
+      headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
     })
   } catch (error) {
     console.error('Error fetching stadiums:', error)

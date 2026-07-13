@@ -1,26 +1,23 @@
-import { db } from '@/lib/db'
-import { events } from '@/lib/db/schema'
-import { eq } from 'drizzle-orm'
-
-export const revalidate = 300 // Cache for 5 minutes
+import { createServerSupabase } from '@/lib/supabase-server'
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const stadiumId = searchParams.get('stadiumId')
 
-    let query = db.select().from(events)
+    const supabase = createServerSupabase()
+    let query = supabase.from('events').select('*').order('start_time')
 
     if (stadiumId) {
-      query = query.where(eq(events.stadium_id, parseInt(stadiumId)))
+      query = query.eq('stadium_id', stadiumId)
     }
 
-    const allEvents = await query
+    const { data, error } = await query
 
-    return Response.json(allEvents, {
-      headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-      },
+    if (error) throw error
+
+    return Response.json(data ?? [], {
+      headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
     })
   } catch (error) {
     console.error('Error fetching events:', error)

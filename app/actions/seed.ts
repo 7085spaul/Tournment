@@ -1,7 +1,13 @@
 'use server'
 
-import { db, pool } from '@/lib/db'
-import { stadiums, events, zones, facilities, crowd_analytics, ai_insights } from '@/lib/db/schema'
+import { createClient } from '@supabase/supabase-js'
+
+function getSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
 
 const STADIUMS_DATA = [
   {
@@ -66,7 +72,7 @@ const STADIUMS_DATA = [
   },
 ]
 
-const ZONES_DATA = {
+const ZONES_DATA: Record<string, Array<{ zone_name: string; capacity: number; zone_type: string; accessibility_info: string }>> = {
   'MetLife Stadium': [
     { zone_name: 'North Upper', capacity: 8000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
     { zone_name: 'South Upper', capacity: 8000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
@@ -83,9 +89,26 @@ const ZONES_DATA = {
     { zone_name: 'Lower Bowl', capacity: 7000, zone_type: 'Premium Seating', accessibility_info: 'Prime seats with access' },
     { zone_name: 'Standing Area', capacity: 2000, zone_type: 'General', accessibility_info: 'Accessible standing zones' },
   ],
+  'Estadio Azteca': [
+    { zone_name: 'Norte', capacity: 12000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Sur', capacity: 12000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Oriente', capacity: 10000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Poniente', capacity: 10000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+  ],
+  'SoFi Stadium': [
+    { zone_name: 'Club Level', capacity: 8000, zone_type: 'Club', accessibility_info: 'Fully accessible' },
+    { zone_name: 'Lower Bowl', capacity: 10000, zone_type: 'Seating', accessibility_info: 'Accessible seating' },
+    { zone_name: 'Upper Deck', capacity: 12000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Field Club', capacity: 5000, zone_type: 'Premium', accessibility_info: 'VIP accessible' },
+  ],
+  'Estadio BBVA': [
+    { zone_name: 'Norte', capacity: 8000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Sur', capacity: 8000, zone_type: 'Seating', accessibility_info: 'Standard seating' },
+    { zone_name: 'Palcos', capacity: 5000, zone_type: 'Club', accessibility_info: 'Accessible' },
+  ],
 }
 
-const FACILITIES_DATA = {
+const FACILITIES_DATA: Record<string, Array<{ facility_name: string; facility_type: string; accessibility: boolean; capacity: number }>> = {
   'MetLife Stadium': [
     { facility_name: 'North Food Court', facility_type: 'Food & Beverage', accessibility: true, capacity: 2000 },
     { facility_name: 'South Restrooms', facility_type: 'Restrooms', accessibility: true, capacity: 500 },
@@ -99,173 +122,144 @@ const FACILITIES_DATA = {
     { facility_name: 'First Aid Station', facility_type: 'Medical', accessibility: true, capacity: 150 },
     { facility_name: 'Guest Services', facility_type: 'Information', accessibility: true, capacity: 100 },
   ],
+  'Estadio Azteca': [
+    { facility_name: 'Main Cantina', facility_type: 'Food & Beverage', accessibility: true, capacity: 2500 },
+    { facility_name: 'Central Restrooms', facility_type: 'Restrooms', accessibility: true, capacity: 600 },
+    { facility_name: 'Medical Post', facility_type: 'Medical', accessibility: true, capacity: 80 },
+  ],
+  'SoFi Stadium': [
+    { facility_name: 'Premium Lounge', facility_type: 'Food & Beverage', accessibility: true, capacity: 4000 },
+    { facility_name: 'Main Restrooms', facility_type: 'Restrooms', accessibility: true, capacity: 700 },
+    { facility_name: 'Medical Center', facility_type: 'Medical', accessibility: true, capacity: 200 },
+    { facility_name: 'Fan Services', facility_type: 'Information', accessibility: true, capacity: 150 },
+  ],
+  'Estadio BBVA': [
+    { facility_name: 'Tacos & More', facility_type: 'Food & Beverage', accessibility: true, capacity: 1500 },
+    { facility_name: 'Restrooms Level 1', facility_type: 'Restrooms', accessibility: true, capacity: 400 },
+    { facility_name: 'First Aid', facility_type: 'Medical', accessibility: true, capacity: 60 },
+  ],
 }
 
 export async function seedDatabase() {
+  const supabase = getSupabase()
+
   try {
-    // Clear existing data in the correct order (respecting foreign keys)
+    // Clear existing data
     console.log('Clearing existing data...')
-    await pool.query('TRUNCATE TABLE crowd_analytics CASCADE')
-    await pool.query('TRUNCATE TABLE ai_insights CASCADE')
-    await pool.query('TRUNCATE TABLE user_sessions CASCADE')
-    await pool.query('TRUNCATE TABLE facilities CASCADE')
-    await pool.query('TRUNCATE TABLE events CASCADE')
-    await pool.query('TRUNCATE TABLE zones CASCADE')
-    await pool.query('TRUNCATE TABLE stadiums CASCADE')
+    await supabase.from('ai_insights').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('crowd_analytics').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('user_sessions_app').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('facilities').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('events').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('zones').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    await supabase.from('stadiums').delete().neq('id', '00000000-0000-0000-0000-000000000000')
 
     // Insert stadiums
     console.log('Seeding stadiums...')
-    const insertedStadiums: any[] = []
+    const { data: insertedStadiums, error: stadiumError } = await supabase
+      .from('stadiums')
+      .insert(STADIUMS_DATA)
+      .select()
 
-    for (const stadiumData of STADIUMS_DATA) {
-      // Use raw SQL to avoid Drizzle's id column handling
-      const query = `
-        INSERT INTO stadiums (name, city, country, capacity, latitude, longitude, amenities, parking_info, public_transport, accessibility_features)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        RETURNING id, name, city, country, capacity, latitude, longitude, amenities, parking_info, public_transport, accessibility_features, created_at, updated_at
-      `
-      const result = await pool.query(query, [
-        stadiumData.name,
-        stadiumData.city,
-        stadiumData.country,
-        stadiumData.capacity,
-        stadiumData.latitude,
-        stadiumData.longitude,
-        stadiumData.amenities,
-        stadiumData.parking_info,
-        stadiumData.public_transport,
-        stadiumData.accessibility_features,
-      ])
-      if (result.rows && result.rows.length > 0) {
-        insertedStadiums.push(result.rows[0])
-      }
-    }
+    if (stadiumError) throw stadiumError
+    if (!insertedStadiums?.length) throw new Error('No stadiums inserted')
 
-    // Insert zones for each stadium
+    // Insert zones
     console.log('Seeding zones...')
-    const insertedZones: any[] = []
+    const allZones: any[] = []
     for (const stadium of insertedStadiums) {
-      const zonesForStadium = ZONES_DATA[stadium.name as keyof typeof ZONES_DATA] || []
-      for (const zone of zonesForStadium) {
-        const zoneQuery = `
-          INSERT INTO zones (stadium_id, zone_name, capacity, zone_type, description, accessibility_info)
-          VALUES ($1, $2, $3, $4, $5, $6)
-          RETURNING id, stadium_id, zone_name, capacity, zone_type, description, accessibility_info, created_at
-        `
-        const zoneResult = await pool.query(zoneQuery, [
-          stadium.id,
-          zone.zone_name,
-          zone.capacity,
-          zone.zone_type,
-          zone.description || null,
-          zone.accessibility_info || null,
-        ])
-        if (zoneResult.rows && zoneResult.rows.length > 0) {
-          insertedZones.push(zoneResult.rows[0])
-        }
+      const zonesForStadium = ZONES_DATA[stadium.name] || []
+      if (zonesForStadium.length > 0) {
+        const { data: insertedZones, error: zoneError } = await supabase
+          .from('zones')
+          .insert(zonesForStadium.map((z) => ({ ...z, stadium_id: stadium.id })))
+          .select()
+        if (zoneError) throw zoneError
+        if (insertedZones) allZones.push(...insertedZones)
       }
     }
 
-    // Insert facilities for each stadium
+    // Insert facilities
     console.log('Seeding facilities...')
     for (const stadium of insertedStadiums) {
-      const facilitiesForStadium = FACILITIES_DATA[stadium.name as keyof typeof FACILITIES_DATA] || []
-      for (const facility of facilitiesForStadium) {
-        const facilityQuery = `
-          INSERT INTO facilities (stadium_id, facility_name, facility_type, location_description, accessibility, operating_hours, capacity, current_status)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-          RETURNING id, stadium_id, facility_name, facility_type, location_description, accessibility, operating_hours, capacity, current_status, created_at
-        `
-        await pool.query(facilityQuery, [
-          stadium.id,
-          facility.facility_name,
-          facility.facility_type,
-          facility.location_description || null,
-          facility.accessibility || false,
-          '8:00 AM - 11:00 PM',
-          facility.capacity || null,
-          'open',
-        ])
+      const facilitiesForStadium = FACILITIES_DATA[stadium.name] || []
+      if (facilitiesForStadium.length > 0) {
+        const { error: facilityError } = await supabase.from('facilities').insert(
+          facilitiesForStadium.map((f) => ({
+            ...f,
+            stadium_id: stadium.id,
+            operating_hours: '8:00 AM - 11:00 PM',
+            current_status: 'open',
+          }))
+        )
+        if (facilityError) throw facilityError
       }
     }
 
-    // Create sample events
+    // Insert events
     console.log('Seeding events...')
-    const now = new Date()
-    const eventDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) // 7 days from now
-    const insertedEvents: any[] = []
+    const eventDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    eventDate.setHours(19, 0, 0, 0)
 
-    for (const stadium of insertedStadiums) {
-      const eventStart = new Date(eventDate)
-      eventStart.setHours(19, 0, 0, 0)
-      const eventEnd = new Date(eventStart.getTime() + 2.5 * 60 * 60 * 1000)
+    const eventsToInsert = insertedStadiums.map((stadium) => ({
+      stadium_id: stadium.id,
+      title: `FIFA World Cup 2026 - Match at ${stadium.name}`,
+      description: 'Championship match featuring top international teams',
+      event_type: 'FIFA Match',
+      start_time: eventDate.toISOString(),
+      end_time: new Date(eventDate.getTime() + 2.5 * 60 * 60 * 1000).toISOString(),
+      expected_attendance: Math.floor(stadium.capacity * 0.9),
+      status: 'scheduled',
+    }))
 
-      const eventQuery = `
-        INSERT INTO events (stadium_id, title, description, event_type, start_time, end_time, expected_attendance, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, stadium_id, title, description, event_type, start_time, end_time, expected_attendance, status, created_at, updated_at
-      `
-      const eventResult = await pool.query(eventQuery, [
-        stadium.id,
-        `FIFA World Cup 2026 - Match at ${stadium.name}`,
-        `Championship match featuring top international teams`,
-        'FIFA Match',
-        eventStart,
-        eventEnd,
-        Math.floor(stadium.capacity * 0.9),
-        'scheduled',
-      ])
-      if (eventResult.rows && eventResult.rows.length > 0) {
-        insertedEvents.push(eventResult.rows[0])
-      }
-    }
+    const { data: insertedEvents, error: eventError } = await supabase
+      .from('events')
+      .insert(eventsToInsert)
+      .select()
 
-    // Insert sample crowd analytics data
+    if (eventError) throw eventError
+
+    // Insert sample crowd analytics
     console.log('Seeding crowd analytics...')
-    if (insertedEvents.length > 0 && insertedZones.length > 0) {
-      const event = insertedEvents[0]
-      for (const zone of insertedZones.slice(0, 3)) {
-        const occupancy = Math.floor(Math.random() * (zone.capacity * 0.8) + zone.capacity * 0.2)
-        const crowdQuery = `
-          INSERT INTO crowd_analytics (zone_id, event_id, timestamp, current_occupancy, occupancy_percentage, crowd_density, congestion_level, estimated_wait_time, flow_rate)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-          RETURNING id, zone_id, event_id, timestamp, current_occupancy, occupancy_percentage, crowd_density, congestion_level, estimated_wait_time, flow_rate, created_at
-        `
-        await pool.query(crowdQuery, [
-          zone.id,
-          event.id,
-          new Date(),
-          occupancy,
-          (occupancy / zone.capacity) * 100,
-          occupancy > zone.capacity * 0.7 ? 'High' : 'Medium',
-          occupancy > zone.capacity * 0.8 ? 'Critical' : 'Normal',
-          occupancy > zone.capacity * 0.7 ? 15 : 5,
-          Math.random() * 50 + 20,
-        ])
-      }
+    if (insertedEvents?.length && allZones.length > 0) {
+      const firstEvent = insertedEvents[0]
+      const firstThreeZones = allZones.slice(0, 3)
 
-      // Insert AI insights
-      console.log('Seeding AI insights...')
-      const insightQuery = `
-        INSERT INTO ai_insights (event_id, insight_type, title, description, recommendation, priority, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-        RETURNING id, event_id, insight_type, title, description, recommendation, priority, status, generated_at
-      `
-      await pool.query(insightQuery, [
-        event.id,
-        'crowd_management',
-        'Crowd Flow Optimization',
-        'Based on current occupancy patterns, south entrance shows high congestion',
-        'Consider opening additional entry gates and activating overflow paths',
-        'high',
-        'active',
-      ])
+      const analyticsToInsert = firstThreeZones.map((zone) => {
+        const occupancy = Math.floor(Math.random() * zone.capacity * 0.6 + zone.capacity * 0.2)
+        return {
+          zone_id: zone.id,
+          event_id: firstEvent.id,
+          current_occupancy: occupancy,
+          occupancy_percentage: (occupancy / zone.capacity) * 100,
+          crowd_density: occupancy > zone.capacity * 0.7 ? 'High' : 'Medium',
+          congestion_level: occupancy > zone.capacity * 0.8 ? 'Critical' : 'Normal',
+          estimated_wait_time: occupancy > zone.capacity * 0.7 ? 15 : 5,
+          flow_rate: Math.random() * 50 + 20,
+          timestamp: new Date().toISOString(),
+        }
+      })
+
+      const { error: analyticsError } = await supabase.from('crowd_analytics').insert(analyticsToInsert)
+      if (analyticsError) console.error('Analytics seed error (non-fatal):', analyticsError)
+
+      // Insert sample AI insight
+      const { error: insightError } = await supabase.from('ai_insights').insert({
+        event_id: firstEvent.id,
+        insight_type: 'crowd_management',
+        title: 'Crowd Flow Optimization',
+        description: 'Based on current occupancy patterns, south entrance shows high congestion',
+        recommendation: 'Consider opening additional entry gates and activating overflow paths',
+        priority: 'high',
+        status: 'active',
+      })
+      if (insightError) console.error('Insight seed error (non-fatal):', insightError)
     }
 
-    console.log('✅ Database seeding completed successfully!')
+    console.log('Database seeding completed!')
     return { success: true, message: 'Database seeded with FIFA 2026 data' }
   } catch (error) {
-    console.error('❌ Error seeding database:', error)
+    console.error('Error seeding database:', error)
     throw error
   }
 }

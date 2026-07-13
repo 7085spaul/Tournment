@@ -1,7 +1,3 @@
 'use client'
-
-import { createAuthClient } from 'better-auth/react'
-
-export const authClient = createAuthClient()
-
-export const { signIn, signUp, signOut, useSession } = authClient
+// Auth is handled via Supabase — this file is unused
+export {}
